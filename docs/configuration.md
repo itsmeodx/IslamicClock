@@ -6,14 +6,15 @@ defaults are defined in [ClockContext.jsx](../src/context/ClockContext.jsx):
 
 ```js
 {
-  language: "ar",          // "ar" | "en"
-  calculationMethod: 21,   // Aladhan method id (21 = Morocco)
-  dstOffset: 0,            // hours: -1 | 0 | +1
-  hijriOffset: 0,          // days:  -2 … +2
-  prayerOffsets: {         // minutes per prayer, -60 … +60
+  language: "ar",            // "ar" | "en"
+  calculationMethod: 21,     // Aladhan method id (21 = Morocco)
+  clockOffsetEnabled: false, // true = use clockOffset instead of the browser's zone
+  clockOffset: null,         // minutes from UTC, e.g. 330; null until first set
+  hijriOffset: 0,            // days:  -2 … +2
+  prayerOffsets: {           // minutes per prayer, -60 … +60
     Fajr: 0, Sunrise: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Isha: 0,
   },
-  clockMode: "analog",     // "analog" | "digital"
+  clockMode: "analog",       // "analog" | "digital"
 }
 ```
 
@@ -24,7 +25,7 @@ defaults are defined in [ClockContext.jsx](../src/context/ClockContext.jsx):
 | `language`          | `ar`, `en`                    | Selects the [translations](../src/utils/translations.js) bundle, sets page `dir` (RTL for Arabic), and switches numerals to Arabic-Indic in Arabic mode. |
 | `clockMode`         | `analog`, `digital`           | Chooses the [dial](./prayer-dial.md) or the [digital display](../src/components/DigitalClock.jsx).                                                       |
 | `calculationMethod` | Aladhan method id             | Which authority's angles are used to compute prayer times (see below).                                                                                   |
-| `dstOffset`         | `-1`, `0`, `+1`               | Hour shift applied to **all** fetched times, for when the API's DST handling disagrees with local clocks.                                                |
+| `clockOffset`       | minutes from UTC              | Fixed UTC offset for the clock and prayer times, used while `clockOffsetEnabled` is on (see [Time zone](#time-zone)).                                    |
 | `hijriOffset`       | `-2` … `+2`                   | Day shift on the Hijri date, for moon-sighting differences between regions.                                                                              |
 | `prayerOffsets`     | `-60` … `+60` min, per prayer | Fine-tunes each prayer's time. Sent to Aladhan as the `tune` parameter.                                                                                  |
 
@@ -45,11 +46,33 @@ The three offset types are applied at different stages:
   `tune` string is part of the query key, changing an offset transparently fetches
   a freshly-tuned month.
 
-- **`dstOffset`** is applied _after_ fetching, while sanitizing each time string:
-  `h = (h + dstOffset + 24) % 24`. It does not change the API request.
+- **The time zone** is applied _after_ fetching, when the prayer instants are
+  formatted for display. It does not change the API request.
 
 - **`hijriOffset`** is applied _after_ fetching to the Hijri day number only
   (`adjustHijriDate`), zero-padded back to two digits.
+
+## Time zone
+
+By default the clock shows the **browser's** time. The "Time Zone" section of the
+settings panel has a **Set manually** switch; when it is on, a picker chooses a
+fixed UTC offset and the clock uses that instead. It exists for browsers whose
+time-zone data is out of date (for example, showing `GMT+0100` for Morocco after
+it moved to UTC+0), which would otherwise make the clock disagree with the API.
+
+- The picker lists 38 fixed offsets, `UTC−12:00` … `UTC+14:00` (including the
+  half- and quarter-hour ones), not city or IANA zones. Defined in
+  [utcOffsets.js](../src/utils/utcOffsets.js).
+- The first time the switch is turned on, it starts at the browser's current
+  offset (snapped to the nearest listed one). After that it remembers the last
+  pick, even while the switch is off.
+- The saved offset is checked on load; a value that is not in the list falls back
+  to the browser's zone. Settings saved before this existed (`dstOffset`) are
+  ignored.
+- **Prayer times are always moved into the clock's zone**, manual or not. Aladhan
+  returns times in the location's own zone, so a clock in another zone shows the
+  same instants as its own wall time, and a prayer that lands on the previous or
+  next date there is taken from that API day.
 
 ## Calculation methods
 

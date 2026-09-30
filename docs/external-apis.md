@@ -30,13 +30,22 @@ GET https://api.aladhan.com/v1/calendarByAddress/{year}/{month}
   order.
 - Response: an array of day objects; the app reads `data[day-1].timings` (prayer
   time strings) and `data[day-1].date.hijri` (the Hijri date).
-- Time strings are sanitized (stripped of the `(TZ)` suffix, DST-shifted, and
-  re-padded) before use.
+- Time strings look like `"04:56 (+00)"`. The `(±HH[:MM])` suffix is the offset
+  the time is written in and is parsed together with the `HH:MM` into an absolute
+  instant ([prayerSchedule.js](../src/utils/prayerSchedule.js)). Some locations
+  return an abbreviation instead (`"(EDT)"`) or no suffix; those are read as the
+  browser's local time, "as written".
+- Night markers (Midnight, last third) that fall after midnight belong to the
+  next date; the schedule rolls them forward so instants stay in order.
+- Nothing is shifted per string any more; the zone shown is applied when the
+  instants are formatted (see [Time model](./architecture.md#time-model)).
 
 **Caching:** TanStack Query with `staleTime: 24h`. The query key includes year,
 month, lat, lng, name, method, and tune — so any change to location or settings
 fetches fresh data, and nothing else does. After the 20th of the month the next
-month is **prefetched**.
+month is **prefetched**. The neighbouring month is also fetched when the displayed
+day is within two days of a month edge, because the Hijri offset and the
+schedule (wrapped prayers, the countdown) read the adjacent days.
 
 ## 2. Photon (Komoot) — city search / geocoding
 

@@ -79,13 +79,23 @@ RTL is handled at the component level via the `dir` attribute (set from
 ## Testing
 
 Tests use the **built-in Node test runner** (`node --test`), no extra framework.
-The current suite covers the dial math:
+The current suite covers the time model and the dial math:
 
+- [src/utils/zonedTime.test.js](../src/utils/zonedTime.test.js) — instant ↔ wall
+  fields for fixed and system zones, date boundaries, formatting.
+- [src/utils/utcOffsets.test.js](../src/utils/utcOffsets.test.js) — the offset
+  list, nearest-offset snapping, settings → zone.
+- [src/utils/prayerSchedule.test.js](../src/utils/prayerSchedule.test.js) — Aladhan
+  strings → instants (per-string offsets, midnight roll), picking a day's prayers
+  for a zone. Uses real Casablanca data.
 - [src/utils/timeMath.test.js](../src/utils/timeMath.test.js) — prayer→angle math,
-  wrap-around, grace period.
+  countdown, grace period.
 
-Run everything with `pnpm test`. Per project convention, add tests when changing
-the math in `timeMath.js`.
+Run everything with `pnpm test`. The zone-dependent tests are worth running under
+other time zones too, e.g. `TZ=Asia/Kolkata pnpm test`. Per project convention,
+add tests when changing the math in `timeMath.js` or the time model. Utils that
+tests import use explicit `.js` extensions in their own imports (Node's ESM
+loader requires them; Vite doesn't care).
 
 ## CI/CD
 

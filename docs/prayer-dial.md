@@ -7,6 +7,8 @@ through them following the day's progression from one prayer to the next.
 
 All of the logic lives in [src/utils/timeMath.js](../src/utils/timeMath.js); the
 rendering lives in [src/components/AnalogClock.jsx](../src/components/AnalogClock.jsx).
+The instants it works on come from [src/utils/prayerSchedule.js](../src/utils/prayerSchedule.js)
+(see [Time model](./architecture.md#time-model)).
 
 ## Fixed positions on the track
 
@@ -41,8 +43,10 @@ Two flags shape behavior:
 
 ## Computing progress: `getCurrentPrayerProgress`
 
-`getCurrentPrayerProgress(prayerTimes, currentTime)` returns everything the UI
-needs for the current instant:
+`getCurrentPrayerProgress(timeline, nowMs)` returns everything the UI needs for
+the current instant. `timeline` is a list of `{ name, t }` entries sorted by `t`
+(epoch ms), built by `buildTimeline` from the loaded days, so it spans several
+days and already contains tomorrow's Fajr, last night's Isha, and so on:
 
 ```js
 {
@@ -57,25 +61,23 @@ needs for the current instant:
 
 The algorithm:
 
-1. **Build live nodes.** Take `PRAYER_POSITIONS`, keep only the ones present in
-   `prayerTimes`, and attach each one's time-of-day in minutes (`timeToMinutes`).
-   This keeps positions and times derived from one list — no drift.
-2. **Degenerate cases.** Zero nodes → `null`. One node → point at it with a blank
-   countdown.
-3. **Sort by minute** and find the bracketing pair: the latest node whose time is
-   `≤ now` (`prevNode`) and the next eligible node after `now` (`nextNode`). The
-   search skips `isMarker` nodes, so the countdown targets a real prayer.
-4. **Handle the wrap past midnight.** If `now` is after the last node of the day,
-   `prevNode` is that last node and `nextNode` is the first major prayer of the
-   _next_ day. Negative time gaps get `+24h` added so interpolation stays
-   positive.
-5. **Interpolate the angle.** `percentage = timePassed / timeGap`, then
-   `currentDegree = prevDegree + angularDiff × percentage`, with the angular diff
-   normalized to a forward (clockwise) sweep so the Sunrise→Dhuhr crossing of 0°
-   is handled.
-6. **Compute the countdown.** Build an absolute target `Date` for `nextNode`; if
-   it has already passed today, roll it to tomorrow. The difference is formatted
-   as zero-padded `HH:MM:SS`.
+1. **Degenerate cases.** A missing or empty timeline → `null`. So is a timeline
+   that has run out around `now` (offline with the neighbouring month not
+   loaded): there is no previous or next entry, and the UI shows a placeholder.
+2. **Bracket the minute.** Binary-search the timeline for the latest entry at or
+   before the start of the current minute (`prevAnchor`) and the first after it
+   (`nextAnchor`). Markers are included, so the hand moves smoothly through the
+   night thirds. Using the minute, not the second, makes the hand step once per
+   wall-clock minute.
+3. **Interpolate the angle.** `percentage = (minute − prev.t) / (next.t − prev.t)`,
+   then `currentDegree = prevDegree + angularDiff × percentage`, with the angular
+   diff normalized to a forward (clockwise) sweep so the Sunrise→Dhuhr crossing
+   of 0° is handled. Because the entries are real instants there is no midnight
+   special case.
+4. **Compute the countdown.** The first non-`isMarker` entry after `now` is the
+   next prayer; the countdown is `next.t − nowMs`, floored to seconds and
+   formatted as zero-padded `HH:MM:SS`. It is an exact difference of instants, so
+   it does not depend on the zone the clock is showing.
 
 ## The grace period
 
@@ -84,19 +86,20 @@ instant Asr begins is wrong — Asr just started. To handle this, for **30 minut
 after a major prayer begins**:
 
 - `isGracePeriod` is `true`.
-- The displayed name flips to the prayer that just started (`prevNode`), not the
-  next one.
+- The displayed name flips to the prayer that just started, not the next one.
 - The timer shows **elapsed** time since it started ("Since"), instead of
   remaining time ("Until").
 
 The grace period only applies to major prayers (`!isMarker && !isMinor`), so
-Sunrise and the night-third markers never trigger it.
+Sunrise and the night-third markers never trigger it: the most recent major
+prayer is the one checked, and it counts only if it began less than 30 minutes
+ago.
 [NextPrayerCard.jsx](../src/components/NextPrayerCard.jsx) reads `isGracePeriod`
 to switch its "Since"/"Until" label.
 
 ## Smooth hand animation
 
-The clock tick (`currentTime`) advances once per second, which would make the
+The target angle changes only once per wall-clock minute, which would make the
 hand jump. [AnalogClock.jsx](../src/components/AnalogClock.jsx) smooths this with
 a `requestAnimationFrame` loop that eases the displayed angle toward the target:
 
@@ -106,14 +109,9 @@ a `requestAnimationFrame` loop that eases the displayed angle toward the target:
 - Each frame moves `10%` of the remaining delta (`delta * 0.1`), an exponential
   ease-out, and stops once within `0.05°`.
 
-## `timeToMinutes`
-
-A small helper that converts an `"HH:MM"` string to minutes since midnight. It
-tolerates the timezone suffix Aladhan sometimes appends (e.g. `"05:12 (EST)"`) by
-splitting on the space first.
-
 ## Tests
 
 [src/utils/timeMath.test.js](../src/utils/timeMath.test.js) covers this module
-with the built-in Node test runner. Run them with `pnpm test`. If you change the
-positions, the wrap logic, or the grace period, update these tests alongside.
+with the built-in Node test runner, including real Aladhan data whose days
+differ. Run them with `pnpm test`. If you change the positions, the timeline
+handling, or the grace period, update these tests alongside.

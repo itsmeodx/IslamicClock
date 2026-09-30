@@ -24,7 +24,7 @@ with a "Reload App" button instead of a white screen.
 
 ### `AnalogClock` — [src/components/AnalogClock.jsx](../src/components/AnalogClock.jsx)
 
-The SVG astronomical dial. Consumes `prayerTimes`, `settings`, `currentTime`.
+The SVG astronomical dial. Consumes `prayerTimes`, `settings`, `timeline`, `nowMs`.
 Calls `getCurrentPrayerProgress` and animates the hand toward the target angle
 with `requestAnimationFrame`. Draws the track, the prayer/marker nodes (the next
 prayer's node is highlighted), the hand, the center pivot, and per-node name + time
@@ -50,7 +50,8 @@ No props. `memo`-wrapped.
 ### `DateDisplay` — [src/components/DateDisplay.jsx](../src/components/DateDisplay.jsx)
 
 Renders both the Hijri date (from `hijriDate`, with localized month name) and the
-Gregorian date (from `currentTime.toLocaleDateString` with the language locale).
+Gregorian date (from `wall`, the clock's date in its zone, formatted with the
+language locale).
 Two stacked cards on desktop, one combined card on mobile. Runs digits through
 `localizeNumbers` so Arabic mode uses Arabic-Indic numerals. `memo`-wrapped.
 
@@ -69,12 +70,12 @@ suggestion dropdown; picking one calls `onManualSearch({ name, lat, lng })`.
 **Props:** `isOpen`, `onClose`.
 A slide-in drawer (from the left in RTL, right in LTR) with all user settings:
 location card (+ reset), language toggle, clock mode toggle, calculation-method
-select, DST offset, a collapsible block of per-prayer minute offsets (clamped
+select, time zone, a collapsible block of per-prayer minute offsets (clamped
 −60…+60), and the Hijri day offset. Has a footer with **Refresh** (`refresh()`)
 and **Reset** (`resetSettings()`), both routed through `ConfirmationModal`.
 Closes on Escape or backdrop click. All changes call `setSettings` immediately.
-Contains an internal `CustomSelect` dropdown component. See
-[Configuration](./configuration.md) for what each control does.
+Contains internal `CustomSelect` (dropdown) and `TimeZoneSetting` components.
+See [Configuration](./configuration.md) for what each control does.
 
 ### `ConfirmationModal` — [src/components/ConfirmationModal.jsx](../src/components/ConfirmationModal.jsx)
 
@@ -104,8 +105,11 @@ Components rely on these values from the context (assembled in
 | `settings`                                                | object              | persisted settings                    |
 | `updateSettings` / `setSettings`                          | fn                  | merge settings                        |
 | `resetSettings`                                           | fn                  | clear storage + reload                |
-| `currentTime`                                             | `Date`              | 1s tick                               |
-| `prayerTimes`                                             | object \| null      | Aladhan (today's timings)             |
+| `zone`                                                    | object              | settings (browser or manual offset)   |
+| `wall`                                                    | object              | 1s tick, in the clock's zone          |
+| `nowMs`                                                   | number              | 1s tick (epoch ms)                    |
+| `prayerTimes`                                             | object \| null      | Aladhan (today, in the clock's zone)  |
+| `timeline`                                                | array               | Aladhan (sorted prayer instants)      |
 | `hijriDate`                                               | object \| null      | Aladhan (Hijri date, offset-adjusted) |
 | `locationName`                                            | string \| null      | location                              |
 | `coords`                                                  | `{ lat, lng }`      | location                              |
