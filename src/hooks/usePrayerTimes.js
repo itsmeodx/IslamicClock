@@ -1,14 +1,17 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
 import {
   windowMonths,
   mergeWindow,
-  lookupDay,
   correctedHijri,
   MAX_HIJRI_OFFSET,
 } from "../utils/hijriWindow";
-
-export const MAX_DST_OFFSET = 1;
+import {
+  buildSchedule,
+  buildTimeline,
+  formatPrayers,
+  prayersOnDay,
+} from "../utils/prayerSchedule";
 
 // UTILS
 const fetchPrayerCalendar = async ({
@@ -71,11 +74,14 @@ const getLocationName = async (lat, lng) => {
   }
 };
 
+// Days read either side of `date`: prayersOnDay's ±2 and the hijri offset.
+const EDGE_DAYS = Math.max(MAX_HIJRI_OFFSET, 2);
+
 // HOOK
-export function usePrayerTimes(settings) {
+// `date` and `zone` come from useZonedClock.
+export function usePrayerTimes(settings, date, zone) {
   const {
     calculationMethod = 21,
-    dstOffset = 0,
     hijriOffset = 0,
     prayerOffsets = {},
   } = settings || {};
@@ -106,16 +112,6 @@ export function usePrayerTimes(settings) {
       : "prompt",
   );
 
-  const [date, setDate] = useState(new Date());
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const now = new Date();
-      if (now.getDate() !== date.getDate()) setDate(now);
-    }, 60000);
-    return () => clearInterval(timer);
-  }, [date]);
-
   const tune = useMemo(
     () =>
       [
@@ -137,7 +133,7 @@ export function usePrayerTimes(settings) {
     (location.lat !== null && location.lng !== null)
   );
 
-  // Current month always; a neighbour only when date+offset crosses that month's edge.
+  // Current month always; a neighbour only when the days we read reach into it.
   const months = useMemo(() => windowMonths(date), [date]);
   const dom = date.getDate();
   const daysInMonth = new Date(
@@ -145,8 +141,8 @@ export function usePrayerTimes(settings) {
     date.getMonth() + 1,
     0,
   ).getDate();
-  const needPrev = offset < 0 && dom + offset < 1;
-  const needNext = offset > 0 && dom + offset > daysInMonth;
+  const needPrev = dom - EDGE_DAYS < 1;
+  const needNext = dom + EDGE_DAYS > daysInMonth;
 
   const results = useQueries({
     queries: months.map((mo, i) => ({
@@ -188,31 +184,17 @@ export function usePrayerTimes(settings) {
     [prevMonth.data, currentMonth.data, nextMonth.data],
   );
 
+  const schedule = useMemo(() => buildSchedule(win), [win]);
+  const timeline = useMemo(() => buildTimeline(schedule), [schedule]);
+
   const { prayerTimes, hijriDate } = useMemo(() => {
-    const today = lookupDay(win, date);
-    if (!today) return { prayerTimes: null, hijriDate: null };
-
-    const sanitizedTimings = {};
-    Object.keys(today.timings).forEach((key) => {
-      const timeStr = today.timings[key];
-      if (typeof timeStr === "string" && timeStr.includes(":")) {
-        const match = timeStr.match(/\d{1,2}:\d{2}/);
-        if (!match) {
-          sanitizedTimings[key] = timeStr;
-          return;
-        }
-        let [h, m] = match[0].split(":").map(Number);
-        if (dstOffset !== 0) h = (h + dstOffset + 24) % 24;
-        sanitizedTimings[key] =
-          `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}`;
-      } else sanitizedTimings[key] = timeStr;
-    });
-
+    const instants = prayersOnDay(schedule, date, zone);
+    if (!instants) return { prayerTimes: null, hijriDate: null };
     return {
-      prayerTimes: sanitizedTimings,
+      prayerTimes: formatPrayers(instants, zone),
       hijriDate: correctedHijri(win, date, offset),
     };
-  }, [win, date, dstOffset, offset]);
+  }, [schedule, win, date, zone, offset]);
 
   const saveLocation = useCallback((newLoc) => {
     setLocation(newLoc);
@@ -254,6 +236,7 @@ export function usePrayerTimes(settings) {
 
   return {
     prayerTimes,
+    timeline,
     hijriDate,
     locationName: location.name,
     coords: { lat: location.lat, lng: location.lng },

@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  getCurrentPrayerProgress,
-  timeToMinutes,
-  PRAYER_POSITIONS,
-} from "./timeMath.js";
+import { getCurrentPrayerProgress, PRAYER_POSITIONS } from "./timeMath.js";
+import { buildSchedule, buildTimeline } from "./prayerSchedule.js";
 
 // Classic dataset used by the original tests.
 const classic = {
@@ -32,54 +29,99 @@ const night = {
   Lastthird: "03:08",
 };
 
-// Fixed calendar day so Date math is deterministic and timezone-agnostic
-// (constructed and read back in the same local zone).
-const at = (h, m, s = 0) => new Date(2026, 5, 1, h, m, s);
+// The same HH:MM times every day from May 30 to Jun 3 (UTC), as a timeline.
+const timelines = new Map();
+const timelineOf = (times) => {
+  if (!timelines.has(times)) {
+    const days = {};
+    for (let d = 30; d <= 34; d++) {
+      const date = new Date(Date.UTC(2026, 4, d));
+      const key = date.toISOString().slice(0, 10);
+      days[key] = {
+        timings: Object.fromEntries(
+          Object.entries(times).map(([k, v]) => [k, `${v} (+00)`]),
+        ),
+      };
+    }
+    timelines.set(times, buildTimeline(buildSchedule(days)));
+  }
+  return timelines.get(times);
+};
+const progress = (times, nowMs) =>
+  getCurrentPrayerProgress(times && timelineOf(times), nowMs);
+
+// Jun 1 2026 at h:m:s (UTC), inside the timeline above.
+const at = (h, m, s = 0) => Date.UTC(2026, 5, 1, h, m, s);
 const approx = (actual, expected, eps = 0.01) =>
   assert.ok(
     Math.abs(actual - expected) < eps,
     `expected ~${expected}, got ${actual}`,
   );
 
-// --- timeToMinutes ---------------------------------------------------------
-
-test("timeToMinutes parses HH:MM", () => {
-  assert.equal(timeToMinutes("00:00"), 0);
-  assert.equal(timeToMinutes("13:35"), 815);
-  assert.equal(timeToMinutes("23:59"), 1439);
-});
-
-test("timeToMinutes strips a timezone suffix", () => {
-  assert.equal(timeToMinutes("05:12 (EST)"), 312);
-});
-
-test("timeToMinutes returns 0 for falsy input", () => {
-  assert.equal(timeToMinutes(""), 0);
-  assert.equal(timeToMinutes(undefined), 0);
-});
-
 // --- degenerate inputs -----------------------------------------------------
 
-test("returns null for null prayer times", () => {
-  assert.equal(getCurrentPrayerProgress(null, at(10, 0)), null);
+test("returns null for a missing timeline", () => {
+  assert.equal(progress(null, at(10, 0)), null);
 });
 
-test("returns null for empty prayer times", () => {
-  assert.equal(getCurrentPrayerProgress({}, at(10, 0)), null);
+test("returns null for an empty timeline", () => {
+  assert.equal(progress({}, at(10, 0)), null);
+});
+
+test("returns null when the loaded days run out", () => {
+  const timeline = timelineOf(night);
+  assert.equal(getCurrentPrayerProgress(timeline, Date.UTC(2026, 5, 20)), null);
+  assert.equal(getCurrentPrayerProgress(timeline, Date.UTC(2026, 4, 1)), null);
 });
 
 test("handles a single prayer safely", () => {
-  const p = getCurrentPrayerProgress({ Dhuhr: "13:00" }, at(10, 0));
+  const p = progress({ Dhuhr: "13:00" }, at(10, 0));
   assert.equal(p.nextPrayer, "Dhuhr");
-  assert.equal(p.remainingTime, "--:--:--");
-  assert.equal(p.percentage, 0);
+  assert.equal(p.remainingTime, "03:00:00");
   assert.equal(p.degree, 0);
+});
+
+// --- days that differ (real Aladhan data, Casablanca, method 21) -----------
+
+const NAMES = Object.keys(night);
+const apiDay = (times) => ({
+  timings: Object.fromEntries(
+    times.split(" ").map((v, i) => [NAMES[i], `${v} (+00)`]),
+  ),
+});
+// Fajr Sunrise Dhuhr Asr Maghrib Isha Firstthird Midnight Lastthird
+const realTimeline = buildTimeline(
+  buildSchedule({
+    "2026-09-29": apiDay("04:56 06:23 12:26 15:45 18:23 19:35 22:19 00:20 02:21"),
+    "2026-09-30": apiDay("04:56 06:24 12:25 15:44 18:21 19:34 22:19 00:20 02:21"),
+    "2026-10-01": apiDay("04:57 06:25 12:25 15:43 18:20 19:32 22:18 00:19 02:21"),
+  }),
+);
+
+test("counts down to the real next instant, not today's time repeated", () => {
+  // Sep 30 21:00: tomorrow's Fajr is 04:57, today's would give 04:56.
+  const p = getCurrentPrayerProgress(
+    realTimeline,
+    Date.UTC(2026, 8, 30, 21, 0),
+  );
+  assert.equal(p.nextPrayer, "Fajr");
+  assert.equal(p.remainingTime, "07:57:00");
+});
+
+test("the countdown does not depend on the zone shown", () => {
+  // Same instant as a +14 clock reading 21:54; Dhuhr is at 12:25 UTC.
+  const p = getCurrentPrayerProgress(
+    realTimeline,
+    Date.UTC(2026, 8, 30, 7, 54, 26),
+  );
+  assert.equal(p.nextPrayer, "Dhuhr");
+  assert.equal(p.remainingTime, "04:30:34");
 });
 
 // --- exact golden values ---------------------------------------------------
 
 test("golden: 01:11 sits between Firstthird and Midnight", () => {
-  const p = getCurrentPrayerProgress(night, at(1, 11));
+  const p = progress(night, at(1, 11));
   approx(p.degree, 174.2424);
   assert.equal(p.percentage, 81);
   assert.equal(p.nextPrayer, "Fajr");
@@ -89,7 +131,7 @@ test("golden: 01:11 sits between Firstthird and Midnight", () => {
 });
 
 test("golden: 09:00 crosses the Sunrise->Dhuhr (0 deg) seam", () => {
-  const p = getCurrentPrayerProgress(night, at(9, 0));
+  const p = progress(night, at(9, 0));
   approx(p.degree, 302.3077); // 270 (Sunrise) heading to 360/0 (Dhuhr)
   assert.equal(p.percentage, 36);
   assert.equal(p.nextPrayer, "Dhuhr");
@@ -99,7 +141,7 @@ test("golden: 09:00 crosses the Sunrise->Dhuhr (0 deg) seam", () => {
 });
 
 test("golden: 22:30 grace just after Isha shows elapsed time", () => {
-  const p = getCurrentPrayerProgress(night, at(22, 30));
+  const p = progress(night, at(22, 30));
   approx(p.degree, 126.857);
   assert.equal(p.percentage, 23);
   assert.equal(p.isGracePeriod, true);
@@ -111,7 +153,7 @@ test("golden: 22:30 grace just after Isha shows elapsed time", () => {
 // --- boundary exactness (now == a node) ------------------------------------
 
 test("boundary: exactly at Isha -> degree 120, grace starts", () => {
-  const p = getCurrentPrayerProgress(night, at(22, 6));
+  const p = progress(night, at(22, 6));
   assert.equal(p.degree, 120);
   assert.equal(p.percentage, 0);
   assert.equal(p.isGracePeriod, true);
@@ -120,7 +162,7 @@ test("boundary: exactly at Isha -> degree 120, grace starts", () => {
 });
 
 test("boundary: exactly at Sunrise (minor) -> degree 270, no grace", () => {
-  const p = getCurrentPrayerProgress(night, at(6, 26));
+  const p = progress(night, at(6, 26));
   assert.equal(p.degree, 270);
   assert.equal(p.percentage, 0);
   assert.equal(p.isGracePeriod, false);
@@ -130,20 +172,20 @@ test("boundary: exactly at Sunrise (minor) -> degree 270, no grace", () => {
 // --- grace period rules ----------------------------------------------------
 
 test("grace: within 30 min of a major prayer (Dhuhr)", () => {
-  const p = getCurrentPrayerProgress(classic, at(13, 10, 15));
+  const p = progress(classic, at(13, 10, 15));
   assert.equal(p.isGracePeriod, true);
   assert.equal(p.nextPrayer, "Dhuhr");
   assert.equal(p.remainingTime, "00:10:15"); // elapsed incl. seconds
 });
 
 test("grace: not triggered after Sunrise (minor)", () => {
-  const p = getCurrentPrayerProgress(classic, at(6, 40, 5));
+  const p = progress(classic, at(6, 40, 5));
   assert.equal(p.isGracePeriod, false);
   assert.equal(p.nextPrayer, "Dhuhr");
 });
 
 test("grace: expires exactly at 30 min", () => {
-  const p = getCurrentPrayerProgress(night, at(22, 36)); // Isha 22:06 + 30
+  const p = progress(night, at(22, 36)); // Isha 22:06 + 30
   assert.equal(p.isGracePeriod, false);
   assert.equal(p.nextPrayer, "Fajr");
 });
@@ -151,7 +193,7 @@ test("grace: expires exactly at 30 min", () => {
 // --- midnight crossing (classic dataset) -----------------------------------
 
 test("23:30 points to next-day Fajr, hand between Firstthird and Midnight", () => {
-  const p = getCurrentPrayerProgress(classic, at(23, 30));
+  const p = progress(classic, at(23, 30));
   assert.equal(p.nextPrayer, "Fajr");
   assert.ok(p.degree > 150 && p.degree < 180, `degree ${p.degree}`);
   assert.ok(p.percentage >= 0 && p.percentage <= 100);
@@ -162,7 +204,7 @@ test("23:30 points to next-day Fajr, hand between Firstthird and Midnight", () =
 test("invariants hold every minute of the day", () => {
   const hms = /^\d{2}:\d{2}:\d{2}$/;
   for (let m = 0; m < 1440; m++) {
-    const p = getCurrentPrayerProgress(night, at(Math.floor(m / 60), m % 60));
+    const p = progress(night, at(Math.floor(m / 60), m % 60));
     assert.ok(p, `null at minute ${m}`);
     assert.ok(p.degree >= 0 && p.degree < 360, `degree ${p.degree} at ${m}`);
     assert.ok(
@@ -174,11 +216,10 @@ test("invariants hold every minute of the day", () => {
 });
 
 test("hand only ever moves forward, never jumps (full cycle)", () => {
-  let prev = getCurrentPrayerProgress(night, at(0, 0)).degree;
+  let prev = progress(night, at(0, 0)).degree;
   let wraps = 0;
   for (let m = 1; m <= 1440; m++) {
-    const cur = getCurrentPrayerProgress(night, at(Math.floor(m / 60) % 24, m % 60))
-      .degree;
+    const cur = progress(night, at(Math.floor(m / 60) % 24, m % 60)).degree;
     const delta = (cur - prev + 360) % 360; // forward distance, handles 360->0
     assert.ok(
       delta >= 0 && delta < 10,
@@ -206,7 +247,7 @@ test("night sweep is strictly monotonic Isha -> Fajr", () => {
   ];
   let prev = -Infinity;
   for (const [h, m] of samples) {
-    const p = getCurrentPrayerProgress(night, at(h, m));
+    const p = progress(night, at(h, m));
     assert.ok(p.degree > prev, `${h}:${m} degree ${p.degree} <= ${prev}`);
     assert.ok(p.percentage >= 0 && p.percentage <= 100);
     prev = p.degree;
@@ -219,7 +260,7 @@ test("every PRAYER_POSITIONS node lands on its own degree at its exact time", ()
   // Map degree -> a clean HH:MM that increases with the day cycle.
   for (const node of PRAYER_POSITIONS) {
     if (!night[node.name]) continue;
-    const p = getCurrentPrayerProgress(night, atFromHHMM(night[node.name]));
+    const p = progress(night, atFromHHMM(night[node.name]));
     assert.equal(
       Math.round(p.degree),
       node.degree,

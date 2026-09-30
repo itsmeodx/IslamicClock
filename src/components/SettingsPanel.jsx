@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Settings, ChevronDown, Check, MapPin } from "lucide-react";
 import { translations } from "../utils/translations";
 import { MAX_HIJRI_OFFSET } from "../utils/hijriWindow";
-import { MAX_DST_OFFSET } from "../hooks/usePrayerTimes";
 import { useClock } from "../hooks/useClock";
 import ConfirmationModal from "./ConfirmationModal";
 import Stepper from "./common/Stepper";
@@ -166,7 +165,6 @@ export default function SettingsPanel({ isOpen, onClose }) {
   const calcMethodOptions = t.calculationMethods;
 
   const hijriOffset = settings.hijriOffset || 0;
-  const dstOffset = settings.dstOffset || 0;
 
   return (
     <AnimatePresence>
@@ -280,17 +278,6 @@ export default function SettingsPanel({ isOpen, onClose }) {
                 value={settings.calculationMethod}
                 options={calcMethodOptions}
                 onChange={(val) => handleChange("calculationMethod", val)}
-              />
-
-              <Stepper
-                label={t.daylightSaving}
-                value={dstOffset}
-                min={-MAX_DST_OFFSET}
-                max={MAX_DST_OFFSET}
-                unit={t.hourUnit}
-                offLabel={t.dstOff}
-                ariaLabel={t.daylightSaving}
-                onChange={(val) => handleChange("dstOffset", val)}
               />
 
               {/* Prayer Settings Accordion */}

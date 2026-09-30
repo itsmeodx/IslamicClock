@@ -2,6 +2,7 @@ import { memo } from "react";
 import { translations } from "../utils/translations";
 import { useClock } from "../hooks/useClock";
 import { getCurrentPrayerProgress } from "../utils/timeMath";
+import { formatHHMM } from "../utils/zonedTime";
 
 const BASE_CARD_CLASS =
   "px-3 py-2 sm:px-6 sm:py-4 rounded-xl sm:rounded-3xl border transition-all duration-700 backdrop-blur-xl flex flex-col items-center w-24";
@@ -17,9 +18,9 @@ const INDICATOR_CLASS =
   "w-4 sm:w-8 h-0.5 bg-heritage-amber/60 rounded-full mt-0.5 sm:mt-1";
 
 function DigitalClock() {
-  const { prayerTimes, currentTime, settings } = useClock();
+  const { prayerTimes, timeline, wall, nowMs, settings } = useClock();
   const t = translations[settings.language];
-  const { nextPrayer } = getCurrentPrayerProgress(prayerTimes) || {};
+  const { nextPrayer } = getCurrentPrayerProgress(timeline, nowMs) || {};
 
   const getTitleClass = (isNext) =>
     `${TITLE_CLASS} ${isNext ? "text-heritage-amber" : "text-heritage-amber/60"}`;
@@ -38,11 +39,7 @@ function DigitalClock() {
       {/* Central Content */}
       <div className="flex-1 flex flex-col items-center justify-center text-center animate-in fade-in duration-1000 py-2 sm:py-0">
         <h2 className="text-[clamp(6rem,22vw,13rem)] font-thin tracking-tighter tabular-nums heritage-gradient-text drop-shadow-[0_20px_50px_rgba(0,0,0,0.7)] pb-1 sm:pb-6 leading-none">
-          {currentTime.toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: false,
-          })}
+          {formatHHMM(wall)}
         </h2>
       </div>
 

@@ -2,6 +2,7 @@ import { memo } from "react";
 import { Moon, Sun } from "lucide-react";
 import { localizeNumbers } from "../utils/numberUtils";
 import { useClock } from "../hooks/useClock";
+import { formatWall } from "../utils/zonedTime";
 
 const dateIconClass =
   "w-4 h-4 sm:w-6 sm:h-6 lg:w-5 lg:h-5 text-heritage-amber/80";
@@ -38,7 +39,7 @@ function DesktopDateCard({ icon, value }) {
 }
 
 function DateDisplay() {
-  const { hijriDate, currentTime, settings } = useClock();
+  const { hijriDate, wall, settings } = useClock();
   const language = settings.language;
 
   const formatHijri = () => {
@@ -50,7 +51,8 @@ function DateDisplay() {
     return `${dayStr} ${monthName} ${yearStr}`;
   };
 
-  const gregorianDate = currentTime.toLocaleDateString(
+  const gregorianDate = formatWall(
+    wall,
     language === "ar" ? "ar-u-nu-latn" : "en-GB",
     { day: "numeric", month: "long", year: "numeric" },
   );

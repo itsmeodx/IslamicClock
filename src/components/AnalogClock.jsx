@@ -31,8 +31,8 @@ function AnalogClock() {
     if (typeof window === "undefined") return false;
     return window.matchMedia("(max-width: 639px)").matches;
   });
-  const { prayerTimes, settings, currentTime } = useClock();
-  const progress = getCurrentPrayerProgress(prayerTimes, currentTime);
+  const { prayerTimes, settings, timeline, nowMs } = useClock();
+  const progress = getCurrentPrayerProgress(timeline, nowMs);
   const initialDegree = progress?.degree ?? 0;
   const [displayDegree, setDisplayDegree] = useState(initialDegree);
   const displayDegreeRef = useRef(initialDegree);

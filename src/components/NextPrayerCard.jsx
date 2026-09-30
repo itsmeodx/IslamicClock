@@ -4,9 +4,9 @@ import { getCurrentPrayerProgress } from "../utils/timeMath";
 import { useClock } from "../hooks/useClock";
 
 function NextPrayerCard() {
-  const { prayerTimes, settings } = useClock();
+  const { timeline, nowMs, settings } = useClock();
   const t = translations[settings.language];
-  const progress = getCurrentPrayerProgress(prayerTimes);
+  const progress = getCurrentPrayerProgress(timeline, nowMs);
 
   return (
     <div className="heritage-card flex-1 flex flex-col items-center justify-center text-center border-heritage-amber/40 overflow-hidden min-h-35 sm:min-h-62.5 p-1.5 sm:p-6 transition-all duration-300">

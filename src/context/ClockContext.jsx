@@ -1,5 +1,6 @@
 import { createContext, useState, useEffect, useCallback } from "react";
 import { usePrayerTimes } from "../hooks/usePrayerTimes";
+import { useZonedClock } from "../hooks/useZonedClock";
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const ClockContext = createContext();
@@ -12,7 +13,8 @@ export function ClockProvider({ children }) {
       : {
           language: "ar",
           calculationMethod: 21,
-          dstOffset: 0,
+          clockOffsetEnabled: false,
+          clockOffset: null,
           hijriOffset: 0,
           prayerOffsets: {
             Fajr: 0,
@@ -26,10 +28,11 @@ export function ClockProvider({ children }) {
         };
   });
 
-  const [currentTime, setCurrentTime] = useState(new Date());
+  const { zone, wall, date, nowMs } = useZonedClock(settings);
 
   const {
     prayerTimes,
+    timeline,
     hijriDate,
     locationName,
     coords,
@@ -40,16 +43,11 @@ export function ClockProvider({ children }) {
     setManualLocation,
     refresh,
     loading,
-  } = usePrayerTimes(settings);
+  } = usePrayerTimes(settings, date, zone);
 
   useEffect(() => {
     localStorage.setItem("heritage-settings", JSON.stringify(settings));
   }, [settings]);
-
-  useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   const updateSettings = useCallback((newSettings) => {
     setSettings((prev) => ({ ...prev, ...newSettings }));
@@ -63,8 +61,11 @@ export function ClockProvider({ children }) {
   const value = {
     settings,
     updateSettings,
-    currentTime,
+    zone,
+    wall,
+    nowMs,
     prayerTimes,
+    timeline,
     hijriDate,
     locationName,
     coords,
