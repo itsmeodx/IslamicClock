@@ -1,6 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 
+# Clean first: `cp -r` nests into existing dirs and `zip -r` keeps old entries.
+rm -rf extension-dist/chrome extension-dist/firefox \
+  islamic_clock-chrome.zip islamic_clock-firefox.xpi
+
 # Build the project with relative paths for extension compatibility
 echo "Building Islamic Clock core..."
 pnpm exec vite build --base ./ --outDir extension-dist/chrome
