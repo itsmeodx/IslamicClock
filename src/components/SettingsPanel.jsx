@@ -3,10 +3,23 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Settings, ChevronDown, Check, MapPin } from "lucide-react";
 import { translations } from "../utils/translations";
 import { MAX_HIJRI_OFFSET } from "../utils/hijriWindow";
+import {
+  UTC_OFFSETS,
+  formatUtcOffset,
+  isValidUtcOffset,
+  nearestUtcOffset,
+} from "../utils/utcOffsets";
+import { SYSTEM_ZONE, offsetAt } from "../utils/zonedTime";
 import { useClock } from "../hooks/useClock";
 import ConfirmationModal from "./ConfirmationModal";
 import Stepper from "./common/Stepper";
 import SettingLabel from "./common/SettingLabel";
+
+const TIMEZONE_OPTIONS = UTC_OFFSETS.map((minutes) => ({
+  value: minutes,
+  label: formatUtcOffset(minutes),
+  dir: "ltr",
+}));
 
 function CustomSelect({ label, hint, value, options, onChange }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -32,6 +45,14 @@ function CustomSelect({ label, hint, value, options, onChange }) {
   useEffect(() => {
     if (isOpen && dropdownRef.current) {
       dropdownRef.current.scrollIntoView({ block: "nearest" });
+      // Center the selected option (offsets: the open animation scales rects)
+      const list = dropdownRef.current;
+      const selected = list.querySelector("[data-selected]");
+      if (selected) {
+        const top =
+          selected.offsetTop + (selected.offsetParent?.offsetTop ?? 0);
+        list.scrollTop = top - (list.clientHeight - selected.offsetHeight) / 2;
+      }
     }
   }, [isOpen]);
 
@@ -43,14 +64,17 @@ function CustomSelect({ label, hint, value, options, onChange }) {
       className={`space-y-3 relative ${isOpen ? "z-50" : "z-10"}`}
       ref={containerRef}
     >
-      <SettingLabel hint={hint}>{label}</SettingLabel>
+      {label && <SettingLabel hint={hint}>{label}</SettingLabel>}
       <div className="relative">
         <button
           type="button"
           onClick={() => setIsOpen(!isOpen)}
           className="heritage-input w-full flex items-center justify-between group active:scale-[0.98] transition-all"
         >
-          <span className="truncate pr-4 text-white font-medium">
+          <span
+            dir={selectedOption.dir}
+            className="truncate pr-4 text-white font-medium"
+          >
             {selectedOption.label}
           </span>
           <ChevronDown
@@ -77,6 +101,7 @@ function CustomSelect({ label, hint, value, options, onChange }) {
                   <button
                     key={opt.value}
                     type="button"
+                    data-selected={opt.value === value ? "" : undefined}
                     onClick={() => {
                       onChange(opt.value);
                       setIsOpen(false);
@@ -87,7 +112,9 @@ function CustomSelect({ label, hint, value, options, onChange }) {
                         : "text-white/60 hover:bg-white/5 hover:text-white"
                     }`}
                   >
-                    <span className="truncate">{opt.label}</span>
+                    <span dir={opt.dir} className="truncate">
+                      {opt.label}
+                    </span>
                     {opt.value === value && (
                       <Check className="w-4 h-4 text-heritage-gold" />
                     )}
@@ -102,9 +129,54 @@ function CustomSelect({ label, hint, value, options, onChange }) {
   );
 }
 
+function TimeZoneSetting({ t, settings, zone, onUpdate }) {
+  const manual = zone.type === "fixed";
+
+  const toggle = () => {
+    if (manual) return onUpdate({ ...settings, clockOffsetEnabled: false });
+    // First time: browser offset; afterwards the last pick.
+    const start = isValidUtcOffset(settings.clockOffset)
+      ? settings.clockOffset
+      : nearestUtcOffset(offsetAt(SYSTEM_ZONE, Date.now()));
+    onUpdate({ ...settings, clockOffsetEnabled: true, clockOffset: start });
+  };
+
+  return (
+    <div className="space-y-3">
+      <SettingLabel hint={t.timezoneHint}>{t.timezone}</SettingLabel>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={manual}
+        onClick={toggle}
+        className="w-full flex items-center justify-between gap-3 px-1 py-2 text-sm text-white/90 cursor-pointer"
+      >
+        <span>{t.timezoneManual}</span>
+        <span
+          dir="ltr"
+          aria-hidden="true"
+          className={`relative w-10 h-5 shrink-0 rounded-full transition-colors ${manual ? "bg-heritage-amber" : "bg-white/20"}`}
+        >
+          <span
+            className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${manual ? "translate-x-5" : ""}`}
+          />
+        </span>
+      </button>
+      {manual && (
+        <CustomSelect
+          value={settings.clockOffset}
+          options={TIMEZONE_OPTIONS}
+          onChange={(val) => onUpdate({ ...settings, clockOffset: val })}
+        />
+      )}
+    </div>
+  );
+}
+
 export default function SettingsPanel({ isOpen, onClose }) {
   const {
     settings,
+    zone,
     setSettings,
     refresh,
     resetSettings,
@@ -278,6 +350,13 @@ export default function SettingsPanel({ isOpen, onClose }) {
                 value={settings.calculationMethod}
                 options={calcMethodOptions}
                 onChange={(val) => handleChange("calculationMethod", val)}
+              />
+
+              <TimeZoneSetting
+                t={t}
+                settings={settings}
+                zone={zone}
+                onUpdate={onUpdate}
               />
 
               {/* Prayer Settings Accordion */}
