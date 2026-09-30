@@ -10,17 +10,16 @@ and renders a continuous astronomical dial. The same build ships three ways:
 
 ## Tech stack
 
-| Layer                 | Choice                                                                   |
-| :-------------------- | :----------------------------------------------------------------------- |
-| UI                    | React 19                                                                 |
-| Build                 | Vite 8 + `@vitejs/plugin-react`                                          |
-| Styling               | Tailwind CSS v4 (`@tailwindcss/vite`) with custom `@theme` tokens        |
-| Data fetching / cache | TanStack Query v5, persisted to `localStorage`                           |
-| Animation             | Framer Motion (modals) + `requestAnimationFrame` (the dial hand)         |
-| Icons                 | `lucide-react`                                                           |
-| Dates                 | `date-fns` (available; most formatting uses native `toLocaleDateString`) |
-| PWA                   | `vite-plugin-pwa` (Workbox, `autoUpdate`)                                |
-| Package manager       | pnpm                                                                     |
+| Layer                 | Choice                                                            |
+| :-------------------- | :---------------------------------------------------------------- |
+| UI                    | React 19                                                          |
+| Build                 | Vite 8 + `@vitejs/plugin-react`                                   |
+| Styling               | Tailwind CSS v4 (`@tailwindcss/vite`) with custom `@theme` tokens |
+| Data fetching / cache | TanStack Query v5, persisted to `localStorage`                    |
+| Animation             | Framer Motion (modals) + `requestAnimationFrame` (the dial hand)  |
+| Icons                 | `lucide-react`                                                    |
+| PWA                   | `vite-plugin-pwa` (Workbox, `autoUpdate`)                         |
+| Package manager       | pnpm                                                              |
 
 ## Component / data-flow diagram
 
