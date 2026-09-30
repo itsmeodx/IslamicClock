@@ -13,6 +13,8 @@ dist-ssr
 extension-dist
 chrome.zip
 firefox.xpi
+islamic_clock-chrome.zip
+islamic_clock-firefox.xpi
 *.local
 
 # Editor directories and files
