@@ -79,6 +79,10 @@ export const translations = {
     hide: "Hide",
     show: "Show",
     refresh: "Refresh",
+    refreshing: "Refreshing...",
+    refreshed: "Refreshed",
+    retry: "Retry",
+    dismissErrorAria: "Dismiss error",
     githubRepoAria: "Visit GitHub repository",
     locationRequired: "Location Required",
     locationDesc:
@@ -193,6 +197,10 @@ export const translations = {
     hide: "إخفاء",
     show: "إظهار",
     refresh: "تحديث",
+    refreshing: "جاري التحديث...",
+    refreshed: "تم التحديث",
+    retry: "إعادة المحاولة",
+    dismissErrorAria: "إغلاق رسالة الخطأ",
     githubRepoAria: "زيارة مستودع GitHub",
     locationRequired: "تحديد الموقع مطلوب",
     locationDesc:

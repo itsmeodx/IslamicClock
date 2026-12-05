@@ -9,7 +9,7 @@ import DateDisplay from "./components/DateDisplay";
 import GitHubIcon from "./components/icons/GitHubIcon";
 import HoverTooltip from "./components/common/HoverTooltip";
 import { translations } from "./utils/translations";
-import { MapPin, Settings } from "lucide-react";
+import { MapPin, Settings, X } from "lucide-react";
 
 /* global __APP_VERSION__ */ // injected by Vite define from package.json
 
@@ -30,12 +30,15 @@ export default function App() {
     settings,
     locationName,
     error,
+    isFetching,
+    refresh,
     permissionStatus,
     requestLocation,
     setManualLocation,
   } = useClock();
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [dismissedError, setDismissedError] = useState(null);
 
   const t = translations[settings.language];
 
@@ -119,9 +122,31 @@ export default function App() {
         onClose={() => setIsSettingsOpen(false)}
       />
 
-      {error && (
-        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 bg-red-100 border-2 border-red-500 text-red-700 px-6 py-2 rounded-full shadow-lg font-bold">
-          {error}
+      {error && dismissedError !== error && (
+        <div
+          role="alert"
+          className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)] bg-red-950/90 backdrop-blur-xl border border-red-400/40 text-red-100 pl-5 pr-3 py-2.5 rounded-full shadow-2xl flex items-center gap-3 text-xs sm:text-sm font-semibold"
+        >
+          <span className="truncate">{error}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setDismissedError(null);
+              refresh();
+            }}
+            disabled={isFetching}
+            className="px-3 py-1 rounded-full bg-red-500/25 hover:bg-red-500/40 text-red-100 transition-colors shrink-0 disabled:opacity-50"
+          >
+            {t.retry}
+          </button>
+          <button
+            type="button"
+            onClick={() => setDismissedError(error)}
+            aria-label={t.dismissErrorAria}
+            className="p-1 rounded-full text-red-200/70 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
     </div>

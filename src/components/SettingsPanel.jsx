@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Settings, ChevronDown, Check, MapPin } from "lucide-react";
+import { Settings, ChevronDown, Check, MapPin, RefreshCw } from "lucide-react";
 import { translations } from "../utils/translations";
 import { MAX_HIJRI_OFFSET } from "../utils/hijriWindow";
 import {
@@ -179,6 +179,7 @@ export default function SettingsPanel({ isOpen, onClose }) {
     zone,
     setSettings,
     refresh,
+    isFetching,
     resetSettings,
     locationName,
     coords,
@@ -191,6 +192,27 @@ export default function SettingsPanel({ isOpen, onClose }) {
   const t = translations[settings.language];
   const [isOffsetsExpanded, setIsOffsetsExpanded] = useState(false);
   const [confirmAction, setConfirmAction] = useState(null); // { type: 'resetAll' | 'resetLocation' }
+  const [refreshState, setRefreshState] = useState("idle"); // "idle" | "refreshing" | "done"
+  const refreshTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => clearTimeout(refreshTimerRef.current);
+  }, []);
+
+  const handleRefresh = async () => {
+    clearTimeout(refreshTimerRef.current);
+    setRefreshState("refreshing");
+    const minSpin = new Promise((resolve) => {
+      refreshTimerRef.current = setTimeout(resolve, 600);
+    });
+    try {
+      await Promise.all([onRefresh(), minSpin]);
+      setRefreshState("done");
+      refreshTimerRef.current = setTimeout(() => setRefreshState("idle"), 1500);
+    } catch {
+      setRefreshState("idle");
+    }
+  };
 
   // Close on Escape key
   useEffect(() => {
@@ -430,10 +452,22 @@ export default function SettingsPanel({ isOpen, onClose }) {
             {/* 3. FIXED FOOTER */}
             <div className="p-6 border-t border-white/10 flex flex-row gap-3 relative z-10">
               <button
-                onClick={onRefresh}
-                className="flex-1 py-3 px-4 rounded-lg font-bold bg-heritage-amber text-heritage-indigo hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-heritage-amber/20 text-sm uppercase tracking-wider"
+                type="button"
+                onClick={handleRefresh}
+                disabled={isFetching || refreshState === "refreshing"}
+                className="flex-1 py-3 px-4 rounded-lg font-bold bg-heritage-amber text-heritage-indigo hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-heritage-amber/20 text-sm uppercase tracking-wider flex items-center justify-center gap-2 disabled:opacity-60 disabled:pointer-events-none"
               >
-                {t.refresh}
+                {(isFetching || refreshState === "refreshing") && (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                )}
+                {refreshState === "done" && !isFetching && (
+                  <Check className="w-4 h-4" />
+                )}
+                {isFetching || refreshState === "refreshing"
+                  ? t.refreshing
+                  : refreshState === "done"
+                    ? t.refreshed
+                    : t.refresh}
               </button>
               <button
                 onClick={() => setConfirmAction({ type: "resetAll" })}

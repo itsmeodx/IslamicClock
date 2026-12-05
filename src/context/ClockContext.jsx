@@ -43,6 +43,7 @@ export function ClockProvider({ children }) {
     setManualLocation,
     refresh,
     loading,
+    isFetching,
   } = usePrayerTimes(settings, date, zone);
 
   useEffect(() => {
@@ -76,6 +77,7 @@ export function ClockProvider({ children }) {
     setManualLocation,
     refresh,
     loading,
+    isFetching,
     setSettings, // For backward compatibility
     resetSettings,
   };
