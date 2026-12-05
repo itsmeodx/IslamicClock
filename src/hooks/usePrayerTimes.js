@@ -175,9 +175,10 @@ export function usePrayerTimes(settings, date, zone) {
   // loading/error state, and the three data refs are the merge's real dependencies.
   const [prevMonth, currentMonth, nextMonth] = results;
   const isLoading = currentMonth.isLoading;
+  const isFetching = results.some((r) => r.isFetching);
   const error = currentMonth.error;
   // useQueries returns a fresh array each render, so memoizing this buys nothing.
-  const refetch = () => results.forEach((r) => r.refetch());
+  const refetch = () => Promise.all(results.map((r) => r.refetch()));
 
   const win = useMemo(
     () => mergeWindow([prevMonth.data, currentMonth.data, nextMonth.data]),
@@ -241,6 +242,7 @@ export function usePrayerTimes(settings, date, zone) {
     locationName: location.name,
     coords: { lat: location.lat, lng: location.lng },
     loading: isLoading,
+    isFetching,
     error: error?.message,
     permissionStatus,
     requestLocation,
