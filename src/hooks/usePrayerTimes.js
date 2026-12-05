@@ -111,6 +111,8 @@ export function usePrayerTimes(settings, date, zone) {
       ? "granted"
       : "prompt",
   );
+  const [isLocating, setIsLocating] = useState(false);
+  const [locationError, setLocationError] = useState(null);
 
   const tune = useMemo(
     () =>
@@ -199,11 +201,21 @@ export function usePrayerTimes(settings, date, zone) {
   const saveLocation = useCallback((newLoc) => {
     setLocation(newLoc);
     setPermissionStatus("granted");
+    setLocationError(null);
+    setIsLocating(false);
     localStorage.setItem("last-known-location", JSON.stringify(newLoc));
   }, []);
 
   const requestLocation = useCallback(() => {
-    if (!navigator.geolocation) return setPermissionStatus("denied");
+    if (!navigator.geolocation) {
+      setLocationError("unsupported");
+      setPermissionStatus("denied");
+      return;
+    }
+
+    setIsLocating(true);
+    setLocationError(null);
+
     try {
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
@@ -218,19 +230,31 @@ export function usePrayerTimes(settings, date, zone) {
         },
         (err) => {
           console.error("📍 Geolocation Error Callback:", err);
+          const reason =
+            err?.code === 1
+              ? "denied"
+              : err?.code === 3
+                ? "timeout"
+                : "unavailable";
+          setLocationError(reason);
           setPermissionStatus("denied");
+          setIsLocating(false);
         },
         { timeout: 10000, enableHighAccuracy: true },
       );
     } catch (e) {
       console.error("📍 Geolocation Sync Error:", e);
+      setLocationError("unavailable");
       setPermissionStatus("denied");
+      setIsLocating(false);
     }
   }, [saveLocation]);
 
   const resetLocation = useCallback(() => {
     setLocation({ lat: null, lng: null, name: null });
     setPermissionStatus("prompt");
+    setLocationError(null);
+    setIsLocating(false);
     localStorage.removeItem("last-known-location");
   }, []);
 
@@ -243,6 +267,8 @@ export function usePrayerTimes(settings, date, zone) {
     loading: isLoading,
     error: error?.message,
     permissionStatus,
+    isLocating,
+    locationError,
     requestLocation,
     resetLocation,
     setManualLocation: saveLocation,
