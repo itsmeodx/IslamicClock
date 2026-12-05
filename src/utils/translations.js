@@ -84,6 +84,12 @@ export const translations = {
     locationDesc:
       "Allow location access for precise local times, or search for your city manually below.",
     allowLocation: "Use Current Location",
+    locationErrorDenied:
+      "Location access was denied. Enable it in browser settings or search your city below.",
+    locationErrorTimeout:
+      "Location request timed out. Please try again or search your city below.",
+    locationErrorUnavailable:
+      "Could not detect your location. Please search your city manually below.",
     search: "Search",
     searchPlaceholder: "Search City (e.g. Mecca)",
     or: "OR",
@@ -198,6 +204,12 @@ export const translations = {
     locationDesc:
       "اسمح بالوصول إلى الموقع للحصول على أوقات دقيقة، أو ابحث عن مدينتك يدوياً أدناه.",
     allowLocation: "استخدام الموقع الحالي",
+    locationErrorDenied:
+      "تم رفض الوصول إلى الموقع. فعّله من إعدادات المتصفح أو ابحث عن مدينتك أدناه.",
+    locationErrorTimeout:
+      "انتهت مهلة تحديد الموقع. حاول مجدداً أو ابحث عن مدينتك أدناه.",
+    locationErrorUnavailable:
+      "تعذّر تحديد موقعك. يرجى البحث عن مدينتك يدوياً أدناه.",
     search: "بحث",
     searchPlaceholder: "ابحث عن مدينة (مثلاً: مكة)",
     or: "أو",

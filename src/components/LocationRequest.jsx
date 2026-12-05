@@ -3,7 +3,20 @@ import { MapPin, Search, Loader2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchCitySuggestions } from "../hooks/usePrayerTimes";
 
-export default function LocationRequest({ t, onAllow, onManualSearch }) {
+const LOCATION_ERROR_KEY = {
+  denied: "locationErrorDenied",
+  timeout: "locationErrorTimeout",
+  unavailable: "locationErrorUnavailable",
+  unsupported: "locationErrorUnavailable",
+};
+
+export default function LocationRequest({
+  t,
+  isLocating = false,
+  locationError = null,
+  onAllow,
+  onManualSearch,
+}) {
   const [city, setCity] = useState("");
   const [debouncedCity, setDebouncedCity] = useState("");
 
@@ -36,13 +49,31 @@ export default function LocationRequest({ t, onAllow, onManualSearch }) {
           </p>
 
           <div className="space-y-6 sm:space-y-8">
-            <button
-              onClick={onAllow}
-              className="heritage-button w-full py-2 sm:py-4 text-sm sm:text-lg flex items-center justify-center gap-2 sm:gap-3"
-            >
-              <MapPin className="w-4 h-4 sm:w-5 sm:h-5 group-hover:scale-110 transition-transform" />
-              {t.allowLocation}
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={onAllow}
+                disabled={isLocating}
+                className="heritage-button w-full py-2 sm:py-4 text-sm sm:text-lg flex items-center justify-center gap-2 sm:gap-3 disabled:opacity-60 disabled:pointer-events-none"
+              >
+                {isLocating ? (
+                  <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" />
+                ) : (
+                  <MapPin className="w-4 h-4 sm:w-5 sm:h-5 group-hover:scale-110 transition-transform" />
+                )}
+                {isLocating ? t.gettingLocation : t.allowLocation}
+              </button>
+
+              {locationError && (
+                <p
+                  role="alert"
+                  className="text-xs sm:text-sm text-red-300/90 bg-red-500/10 border border-red-500/25 rounded-xl px-3 py-2 leading-relaxed"
+                >
+                  {t[LOCATION_ERROR_KEY[locationError]] ||
+                    t.locationErrorUnavailable}
+                </p>
+              )}
+            </div>
 
             <div className="relative flex items-center">
               <div className="flex-grow border-t border-white/10" />

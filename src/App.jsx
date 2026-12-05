@@ -31,6 +31,8 @@ export default function App() {
     locationName,
     error,
     permissionStatus,
+    isLocating,
+    locationError,
     requestLocation,
     setManualLocation,
   } = useClock();
@@ -47,6 +49,8 @@ export default function App() {
     return (
       <LocationRequest
         t={t}
+        isLocating={isLocating}
+        locationError={locationError}
         onAllow={requestLocation}
         onManualSearch={setManualLocation}
       />
