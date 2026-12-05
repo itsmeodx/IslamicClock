@@ -173,6 +173,67 @@ function TimeZoneSetting({ t, settings, zone, onUpdate }) {
   );
 }
 
+const clampOffset = (n) => Math.max(-60, Math.min(60, n));
+
+function PrayerOffsetInput({ label, value, onCommit }) {
+  const [draft, setDraft] = useState(() => String(value));
+  const [isFocused, setIsFocused] = useState(false);
+
+  const displayed = isFocused ? draft : String(value);
+
+  const handleFocus = () => {
+    setDraft(String(value));
+    setIsFocused(true);
+  };
+
+  const handleChange = (e) => {
+    const raw = e.target.value;
+    if (raw !== "" && raw !== "-" && !/^-?\d+$/.test(raw)) return;
+    setDraft(raw);
+    if (/^-?\d+$/.test(raw)) {
+      onCommit(clampOffset(Number.parseInt(raw, 10)));
+    }
+  };
+
+  const handleBlur = () => {
+    setIsFocused(false);
+    const parsed = /^-?\d+$/.test(draft)
+      ? clampOffset(Number.parseInt(draft, 10))
+      : 0;
+    setDraft(String(parsed));
+    onCommit(parsed);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    const base = /^-?\d+$/.test(draft) ? Number.parseInt(draft, 10) : value;
+    const next = clampOffset(base + (e.key === "ArrowUp" ? 1 : -1));
+    setDraft(String(next));
+    onCommit(next);
+  };
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className="text-[10px] text-heritage-amber/60 uppercase font-bold tracking-widest px-1">
+        {label}
+      </label>
+      <input
+        type="text"
+        inputMode="numeric"
+        dir="ltr"
+        value={displayed}
+        onFocus={handleFocus}
+        onChange={handleChange}
+        onBlur={handleBlur}
+        onKeyDown={handleKeyDown}
+        aria-label={label}
+        className="heritage-input py-2.5! px-3! text-center font-bold text-sm tabular-nums bg-white/5 border-white/10 focus:border-heritage-amber/50"
+      />
+    </div>
+  );
+}
+
 export default function SettingsPanel({ isOpen, onClose }) {
   const {
     settings,
@@ -220,9 +281,7 @@ export default function SettingsPanel({ isOpen, onClose }) {
   };
 
   const handleOffsetChange = (prayer, value) => {
-    let numValue = parseInt(value) || 0;
-    // Enforce a sensible limit of +/- 60 minutes
-    numValue = Math.max(-60, Math.min(60, numValue));
+    const numValue = clampOffset(Number.isFinite(value) ? value : 0);
 
     onUpdate({
       ...settings,
@@ -390,21 +449,12 @@ export default function SettingsPanel({ isOpen, onClose }) {
                       >
                         <div className="pt-4 grid grid-cols-2 gap-3">
                           {Object.keys(settings.prayerOffsets).map((p) => (
-                            <div key={p} className="flex flex-col gap-1.5">
-                              <label className="text-[10px] text-heritage-amber/60 uppercase font-bold tracking-widest px-1">
-                                {t.prayers[p]}
-                              </label>
-                              <input
-                                type="number"
-                                min="-60"
-                                max="60"
-                                value={settings.prayerOffsets[p]}
-                                onChange={(e) =>
-                                  handleOffsetChange(p, e.target.value)
-                                }
-                                className="heritage-input py-2.5! px-3! text-center font-bold text-sm bg-white/5 border-white/10 focus:border-heritage-amber/50"
-                              />
-                            </div>
+                            <PrayerOffsetInput
+                              key={p}
+                              label={t.prayers[p]}
+                              value={settings.prayerOffsets[p]}
+                              onCommit={(val) => handleOffsetChange(p, val)}
+                            />
                           ))}
                         </div>
                       </motion.div>
