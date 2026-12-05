@@ -1,32 +1,15 @@
 import { createContext, useState, useEffect, useCallback } from "react";
 import { usePrayerTimes } from "../hooks/usePrayerTimes";
 import { useZonedClock } from "../hooks/useZonedClock";
+import { parseSettings } from "../utils/settingsStorage";
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const ClockContext = createContext();
 
 export function ClockProvider({ children }) {
-  const [settings, setSettings] = useState(() => {
-    const saved = localStorage.getItem("heritage-settings");
-    return saved
-      ? JSON.parse(saved)
-      : {
-          language: "ar",
-          calculationMethod: 21,
-          clockOffsetEnabled: false,
-          clockOffset: null,
-          hijriOffset: 0,
-          prayerOffsets: {
-            Fajr: 0,
-            Sunrise: 0,
-            Dhuhr: 0,
-            Asr: 0,
-            Maghrib: 0,
-            Isha: 0,
-          },
-          clockMode: "analog",
-        };
-  });
+  const [settings, setSettings] = useState(() =>
+    parseSettings(localStorage.getItem("heritage-settings")),
+  );
 
   const { zone, wall, date, nowMs } = useZonedClock(settings);
 
