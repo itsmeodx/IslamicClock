@@ -192,18 +192,27 @@ export default function SettingsPanel({ isOpen, onClose }) {
   const [isOffsetsExpanded, setIsOffsetsExpanded] = useState(false);
   const [confirmAction, setConfirmAction] = useState(null); // { type: 'resetAll' | 'resetLocation' }
 
-  // Close on Escape key
+  const handleClose = () => {
+    setConfirmAction(null);
+    onClose();
+  };
+
+  // Close confirmation modal first on Escape, otherwise close settings drawer
   useEffect(() => {
     if (!isOpen) return;
 
     const handleEscape = (event) => {
       if (event.key === "Escape") {
-        onClose();
+        if (confirmAction) {
+          setConfirmAction(null);
+        } else {
+          onClose();
+        }
       }
     };
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
-  }, [isOpen, onClose]);
+  }, [isOpen, confirmAction, onClose]);
 
   const handleConfirm = () => {
     if (confirmAction.type === "resetAll") {
@@ -246,7 +255,7 @@ export default function SettingsPanel({ isOpen, onClose }) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={onClose}
+            onClick={handleClose}
             className="fixed inset-0 bg-black/10 z-40 cursor-default"
           />
 
@@ -268,7 +277,7 @@ export default function SettingsPanel({ isOpen, onClose }) {
                 {t.settings}
               </h2>
               <button
-                onClick={onClose}
+                onClick={handleClose}
                 className="text-white/40 hover:text-white transition-colors text-3xl leading-none"
               >
                 ×
@@ -460,7 +469,7 @@ export default function SettingsPanel({ isOpen, onClose }) {
               confirmText={
                 confirmAction?.type === "resetAll" ? t.reset : t.resetLocation
               }
-              cancelText={t.hide}
+              cancelText={t.cancel}
             />
           </motion.div>
         </>
